@@ -1,78 +1,71 @@
-# Nanban Restaurant QR Ordering System
+# Nanban Restaurant — MERN Stack Food QR Ordering System
 
-A full-stack **MERN (MongoDB, Express.js, React.js, Node.js)** QR-based restaurant ordering and management system built for **Nanban Restaurant**. Customers scan a table QR code to browse the menu, manage their cart, place or append to table orders, and track order status in real time, while restaurant admins manage menus, categories, live orders, invoices, reports, and table QR codes from a dedicated dashboard.
+A full-stack **MERN (MongoDB, Express.js, React.js, Node.js)** Food QR Ordering and Restaurant Management System built for **Nanban Restaurant**. Customers scan a table QR code to browse the menu, manage their cart, place or append to active table orders, and track order status in real time, while restaurant admins manage menu items, categories, live orders, printable invoices, analytics reports, and table QR codes from a JWT-protected dashboard.
 
-- **Live Website:** https://nanban-restaurant.vercel.app/
-- **GitHub Repository:** https://github.com/mohamedirfan2004/food-ordering-application
+- **GitHub Repository:** https://github.com/mohamedirfanA/nanban-restaurant-ordering-system
 
 ---
 
 ## 1. Project Overview
 
-The **Nanban Restaurant QR Ordering System** streamlines dine-in ordering by replacing paper menus and manual order taking with a QR-driven web application. Each restaurant table has a dedicated QR code that identifies the table automatically, opens the digital menu, locks the table at checkout, and sends orders in real time to the admin dashboard via Socket.IO.
+The **Nanban Restaurant Food QR Ordering System** digitizes dine-in table ordering by replacing paper menus and manual order taking with a QR-driven web application:
+
+1. **Admin QR Generation:** The restaurant admin generates, downloads (PNG), or prints QR codes for each table from the Admin Dashboard.
+2. **QR Scan & Table Identification:** Scanning a table QR opens `/table/:tableId`, validates the table ID, saves the selected table to `localStorage`, and routes the customer directly to `/menu`.
+3. **Cart, Checkout & Continuous Table Ordering:** Customers add dishes to their cart and place an order at checkout with their table locked. Subsequent orders from the same table can automatically merge into the active table order.
+4. **Real-Time Kitchen/Admin Updates:** New orders and status updates (`pending`, `preparing`, `completed`, `cancelled`) broadcast in real time via **Socket.IO** between the backend, admin dashboard, and customer tracking view.
 
 ---
 
 ## 2. Key Features
 
-- **QR Code Table Identification** for 4 official tables (`Table AC 01`, `Table AC 02`, `Table 01`, `Table 02`)
-- **Real-Time Order Updates** powered by Socket.IO between customers and the admin dashboard
-- **Continuous Table Ordering** (`PUT /api/orders/:id/merge` and active table order detection in `POST /api/orders`)
-- **JWT-Protected Admin Dashboard** with `bcryptjs` password hashing
-- **Admin Table QR Generator** (`qrcode.react`) with PNG download and print-ready table cards
-- **Printable Customer Invoices** (`/admin/orders/:orderId/print`)
-- **Daily, Monthly, and Top-Selling Reports** with interactive charts (`recharts`)
-- **Scheduled Order History Cleanup** using `node-cron` (`backend/jobs/orderHistoryCleanup.js`)
-- **Local LAN & Production Support** via dynamic API origin resolution (`frontend/src/utils/apiUrl.js`) and CORS configuration
+### Customer Experience
+- **QR Code Table Identification** for 4 restaurant tables (`Table AC 01`, `Table AC 02`, `Table 01`, `Table 02`) via `frontend/src/utils/tables.js` and `frontend/src/pages/TableOrder.jsx`.
+- **Dynamic Home & Explore Menu (`/`)**: Displays the configurable hero banner, active categories, and restaurant footer.
+- **Category-Filtered Menu (`/menu`)**: Left-hand category sidebar, availability-aware sorting (`frontend/src/utils/availability.js`), and dish cards (`MenuItemCard.jsx`).
+- **Shopping Cart (`/cart`) & Checkout (`/checkout`)**: Quantity controls, add-on suggestions, locked QR table indicator, customer contact details, special instructions, and continuous table order merging (`PUT /api/orders/:id/merge` / active table check in `POST /api/orders`).
+- **Order Tracking (`/history`)**: Customers can track active and past orders by order number or mobile number.
+- **AI Assistant Widget (`AgentWidget.jsx`)**: Conversational ordering assistant backed by `backend/routes/agent.js` and `@ai-sdk/google`.
+
+### Admin Dashboard (`/admin/login` → `/admin`)
+- **JWT-Protected Authentication**: Admin login backed by `bcryptjs` password hashing and `jsonwebtoken`.
+- **Overview Analytics**: Daily/monthly revenue charts (`recharts`), order statistics, and real-time Socket.IO updates.
+- **Live Orders**: Real-time incoming order feed with audio notification (`public/sounds/notification.mp3`).
+- **Orders & Printable Invoices**: Order status management, newly merged item acknowledgement, and print-ready customer invoices (`/admin/orders/:orderId/print`).
+- **Menu & Category Management**: Create, edit, delete, reorder, toggle availability/active status, and upload images.
+- **Table QR Code Generator (`TableQRs.jsx`)**: Generates QR codes using `qrcode.react` with one-click PNG download and print-all layout.
+- **Hero, Footer & Customer Management**: Manage homepage hero banner, footer contact/social links, and view customer records.
+- **Scheduled Cleanup**: `node-cron` job (`backend/jobs/orderHistoryCleanup.js`) for order history maintenance.
+
+### Performance & Networking
+- **In-Memory Caching & Optimized Image Delivery**: `menuController.js` and `categoryController.js` use `.lean()` queries, in-memory response caching with immediate invalidation on admin writes, and dedicated binary image endpoints (`/api/menu/:id/image`, `/api/categories/:id/image`) with `Cache-Control` headers.
+- **Localhost & Local Wi-Fi (LAN) Support**: `frontend/src/utils/apiUrl.js` resolves `localhost` to `window.location.hostname` at runtime so mobile devices on the same Wi-Fi network can load APIs and images seamlessly.
 
 ---
 
-## 3. Table QR Code Ordering Workflow
+## 3. System Architecture
 
-The four official restaurant tables are defined centrally in `frontend/src/utils/tables.js`:
-
-| Table Name | QR Route Slug | QR Destination Path |
-|---|---|---|
-| **Table AC 01** | `table-ac-01` | `/table/table-ac-01` |
-| **Table AC 02** | `table-ac-02` | `/table/table-ac-02` |
-| **Table 01** | `table-01` | `/table/table-01` |
-| **Table 02** | `table-02` | `/table/table-02` |
-
-### End-to-End Flow
-1. **Admin Generates QRs:** In the Admin Dashboard under **Table QRs**, the admin downloads PNG QR codes or prints table cards. Each QR encodes `${window.location.origin}/table/<slug>`, working automatically on `localhost`, local LAN IP addresses, and production.
-2. **Customer Scans QR:** Opening `/table/:tableId` validates the table via `findTableByParam()`, saves the exact table name (e.g., `Table AC 01`) to `localStorage` (`currentTableId`), and redirects directly to `/menu`.
-3. **Table Displayed & Locked:** The scanned table name appears in the navigation bar, menu header, and cart. On `/checkout`, the table selector is pre-filled and disabled (`lockedTable`) so customers cannot alter it.
-4. **Order Saved & Tracked:** Submitting checkout sends the exact table name in `POST /api/orders`, saves it to MongoDB, and broadcasts updates to the admin dashboard via Socket.IO.
-
----
-
-## 4. Customer Features
-
-- **Home (`/`)**: Hero banner, category quick links, and restaurant footer.
-- **Menu (`/menu`)**: Category sidebar filtering, availability-aware sorting, and dish cards.
-- **Cart (`/cart`)**: Add/remove items, update quantities, and review totals with the scanned table badge.
-- **Checkout (`/checkout`)**: Collects customer name and mobile number, displays the locked QR table name, accepts special instructions, and supports adding items to an existing active table order.
-- **Order Tracking (`/history`)**: Track active and past orders by order number or mobile number.
+```text
++-----------------------------------+        HTTP / REST + WebSocket         +-----------------------------------+
+|         Frontend (React)          | <------------------------------------> |         Backend (Node.js)         |
+|  Vite + Tailwind CSS + Recharts   |    Axios (api.js) & Socket.IO Client   |    Express.js + Socket.IO         |
+|  - Customer Pages (/menu, /cart)  |                                        |  - JWT Auth & Route Controllers   |
+|  - QR Table Flow (/table/:id)     |                                        |  - In-Memory Menu/Category Cache  |
+|  - Admin Dashboard (/admin)       |                                        |  - Cached Binary Image Endpoints  |
++-----------------------------------+                                        +-----------------------------------+
+                                                                                               |
+                                                                                               | Mongoose ODM
+                                                                                               v
+                                                                             +-----------------------------------+
+                                                                             |         MongoDB Database          |
+                                                                             |  FoodItems, Categories, Orders,   |
+                                                                             |  Admins, Customers, Hero, Footer  |
+                                                                             +-----------------------------------+
+```
 
 ---
 
-## 5. Admin Dashboard Features
-
-Protected by JWT authentication (`/admin/login` → `/admin`):
-
-- **Overview**: Performance metrics, revenue/order charts, and recent orders.
-- **Items**: Create, update, delete, and manage availability/schedules for menu items.
-- **Categories**: Create, update, delete, reorder, and toggle active status of categories.
-- **Live Orders**: Real-time incoming order feed via Socket.IO.
-- **Orders**: View all orders, update order status (`pending`, `preparing`, `completed`, `cancelled`), acknowledge new merged items, and open printable invoices (`/admin/orders/:orderId/print`).
-- **Reports**: View daily sales, monthly revenue, and top-selling items.
-- **Hero & Footer**: Manage homepage hero banner and footer content.
-- **Customers**: View customer records and order summaries.
-- **Table QRs**: Generate, download (PNG), and print QR codes for `Table AC 01`, `Table AC 02`, `Table 01`, and `Table 02`.
-
----
-
-## 6. Technology Stack
+## 4. Technologies Used
 
 ### Frontend (`frontend/package.json`)
 - **React** (`^18.3.1`) & **Vite** (`^5.4.8`)
@@ -92,16 +85,25 @@ Protected by JWT authentication (`/admin/login` → `/admin`):
 - **jsonwebtoken** (`^9.0.2`) & **bcryptjs** (`^2.4.3`)
 - **Multer** (`^1.4.5-lts.1`)
 - **node-cron** (`^4.2.1`)
-- **dotenv** (`^16.6.1`), **cors** (`^2.8.5`), **zod** (`^4.4.3`), **ai** (`^6.0.182`), **@ai-sdk/google** (`^3.0.73`)
+- **dotenv** (`^16.6.1`), **cors** (`^2.8.5`), **zod** (`^4.4.3`)
+- **ai** (`^6.0.182`) & **@ai-sdk/google** (`^3.0.73`)
+- **nodemon** (`^2.0.22`, devDependency)
 
 ---
 
-## 7. Project Folder Structure
+## 5. Project Folder Structure
 
 ```text
 food-ordering-app/
 ├── .gitignore
 ├── README.md
+├── docs/
+│   └── screenshots/
+│       ├── admin-dashboard.png
+│       ├── cart.png
+│       ├── checkout.png
+│       ├── customer-menu.png
+│       └── table-qrs.png
 ├── backend/
 │   ├── .env.example
 │   ├── .gitignore
@@ -132,17 +134,22 @@ food-ordering-app/
 │   │   ├── Footer.js
 │   │   ├── Hero.js
 │   │   ├── Order.js
-│   │   └── Otp.js
+│   │   ├── Otp.js
+│   │   └── Settings.js
 │   ├── routes/
+│   │   ├── agent.js
 │   │   ├── auth.js
 │   │   ├── categories.js
+│   │   ├── customerAuth.js
 │   │   ├── customers.js
 │   │   ├── footer.js
 │   │   ├── hero.js
 │   │   ├── menu.js
 │   │   ├── offers.js
 │   │   ├── orders.js
-│   │   └── reports.js
+│   │   ├── otp.js
+│   │   ├── reports.js
+│   │   └── settings.js
 │   └── uploads/
 └── frontend/
     ├── .env.example
@@ -213,31 +220,30 @@ food-ordering-app/
 
 ---
 
-## 8. Prerequisites
+## 6. Installation and Setup Instructions
 
-- **Node.js** (v18 or higher recommended)
-- **npm** (included with Node.js)
-- **MongoDB** (MongoDB Atlas or local MongoDB server)
+### Prerequisites
+- **Node.js** (v18+ recommended)
+- **npm**
+- **MongoDB** (MongoDB Atlas or local MongoDB instance)
 - **Git**
 
----
-
-## 9. Installation and Setup Instructions (Windows PowerShell)
+### Setup Steps (Windows PowerShell)
 
 1. **Clone the repository:**
    ```powershell
-   git clone https://github.com/mohamedirfan2004/food-ordering-application.git
-   cd food-ordering-application
+   git clone https://github.com/mohamedirfanA/nanban-restaurant-ordering-system.git
+   cd nanban-restaurant-ordering-system
    ```
 
-2. **Install Backend dependencies:**
+2. **Install backend dependencies:**
    ```powershell
    cd backend
    npm install
    cd ..
    ```
 
-3. **Install Frontend dependencies:**
+3. **Install frontend dependencies:**
    ```powershell
    cd frontend
    npm install
@@ -246,130 +252,69 @@ food-ordering-app/
 
 ---
 
-## 10. Environment Variables Setup
+## 7. Environment Variable Setup
 
-Create `.env` files in `backend/` and `frontend/` from the `.env.example` templates. Never commit `.env` files to Git.
+Create `.env` files in `backend/` and `frontend/` using the provided `.env.example` templates. Do not commit `.env` files to version control.
 
 ### Backend (`backend/.env`)
 ```powershell
 Copy-Item backend\.env.example backend\.env
 ```
 
-Variables defined in `backend/.env.example`:
+Variables in `backend/.env.example`:
 - `PORT` — Backend server port (default: `5000`)
 - `NODE_ENV` — `development` or `production`
-- `MONGODB_URI` — MongoDB connection string (URL-encode special characters in passwords, e.g. `@` as `%40`)
-- `JWT_SECRET` — Secret key for signing JWT tokens
-- `ADMIN_USERNAME` — Admin username (used by `server.js` on startup to create/update the admin account)
-- `ADMIN_PASSWORD` — Admin password (hashed via `bcryptjs` before saving)
-- `GOOGLE_GENERATIVE_AI_API_KEY` — Google Generative AI API key
+- `MONGODB_URI` — MongoDB connection string
+- `JWT_SECRET` — Secret key used to sign admin JWT tokens
+- `ADMIN_USERNAME` — Default admin username verified/created on startup in `backend/server.js`
+- `ADMIN_PASSWORD` — Default admin password (hashed with `bcryptjs`)
+- `GOOGLE_GENERATIVE_AI_API_KEY` — API key for the AI assistant route (`backend/routes/agent.js`)
 
 ### Frontend (`frontend/.env`)
 ```powershell
 Copy-Item frontend\.env.example frontend\.env
 ```
 
-Variables defined in `frontend/.env.example`:
-- `VITE_API_URL` — Backend URL for static assets (e.g., `http://localhost:5000`)
-- `VITE_API_BASE` — Backend API base URL (e.g., `http://localhost:5000/api`)
+Variables in `frontend/.env.example`:
+- `VITE_API_URL` — Backend origin URL (default: `http://localhost:5000`)
+- `VITE_API_BASE` — Backend API base URL (default: `http://localhost:5000/api`)
 
 ---
 
-## 11. How to Run Frontend and Backend
+## 8. How to Run Frontend and Backend Locally
 
-Open two **Windows PowerShell** terminals from the project root:
+Open two terminals from the project root:
 
-### Terminal 1 — Backend
+### Terminal 1 — Backend (`http://localhost:5000`)
 ```powershell
 cd backend
 npm run dev
 ```
-Runs `nodemon server.js` on `http://localhost:5000` (use `npm start` for `node server.js`).
+*(Or `npm start` to run `node server.js` without `nodemon`.)*
 
-### Terminal 2 — Frontend
+### Terminal 2 — Frontend (`http://localhost:5173`)
 ```powershell
 cd frontend
-npm run dev -- --host
+npm run dev
 ```
-- **PC Access:** `http://localhost:5173`
-- **Mobile / LAN Access:** `http://<YOUR-PC-LAN-IP>:5173`
+To test QR scanning from mobile devices on the same Wi-Fi network:
+```powershell
+cd frontend
+npm run dev -- --host 0.0.0.0 --port 5174
+```
+- **PC Access:** `http://localhost:5173` (or `http://localhost:5174`)
+- **Mobile / LAN Access:** `http://<YOUR-PC-LAN-IP>:5174`
 
-### Seeding Sample Menu Data
+### Optional: Seeding Sample Menu Data
 ```powershell
 cd backend
 node seed.js
 ```
-> **Note:** `backend/seed.js` calls `FoodItem.insertMany(menuData)` to **insert** sample dishes into the `fooditems` collection. It does **not** clear or update existing records, so running it more than once will insert duplicate menu items.
+> **Note:** `backend/seed.js` inserts sample dishes via `FoodItem.insertMany(menuData)` without clearing existing documents.
 
 ---
 
-## 12. API Overview
-
-All active API routes mounted in `backend/server.js`:
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| `POST` | `/api/auth/login` | Public | Authenticate admin and return JWT |
-| `GET` | `/api/auth/profile` | Admin JWT | Get logged-in admin profile |
-| `PUT` | `/api/auth/print-settings` | Admin JWT | Update receipt/invoice print settings |
-| `GET` | `/api/menu` | Public | List active/public menu items |
-| `GET` | `/api/menu/all` | Admin JWT | List all menu items (including unavailable) |
-| `POST` | `/api/menu` | Admin JWT | Create a new menu item |
-| `PUT` | `/api/menu/:id` | Admin JWT | Update an existing menu item |
-| `DELETE` | `/api/menu/:id` | Admin JWT | Delete a menu item |
-| `GET` | `/api/categories` | Public | List active categories |
-| `GET` | `/api/categories/all` | Admin JWT | List all categories |
-| `POST` | `/api/categories` | Admin JWT | Create a category |
-| `PATCH` | `/api/categories/:id/status` | Admin JWT | Toggle category active status |
-| `PUT` | `/api/categories/:id` | Admin JWT | Update a category |
-| `DELETE` | `/api/categories/:id` | Admin JWT | Delete a category |
-| `POST` | `/api/orders` | Public | Create a new order (or append to active table order) |
-| `GET` | `/api/orders/track` | Public | Track orders by order number or phone |
-| `PUT` | `/api/orders/:id/merge` | Public | Merge additional items into an existing order |
-| `GET` | `/api/orders` | Admin JWT | List all orders |
-| `GET` | `/api/orders/:id` | Admin JWT | Get single order details |
-| `PUT` | `/api/orders/:id/status` | Admin JWT | Update order status |
-| `PUT` | `/api/orders/:id/acknowledge` | Admin JWT | Acknowledge newly merged order items |
-| `PUT` | `/api/orders/:id/history` | Admin JWT | Update order history status |
-| `GET` | `/api/reports/daily` | Admin JWT | Daily sales and order count summary |
-| `GET` | `/api/reports/monthly` | Admin JWT | Monthly revenue report |
-| `GET` | `/api/reports/top-items` | Admin JWT | Top-selling menu items |
-| `GET` | `/api/customers` | Admin JWT | List customers for admin dashboard |
-| `GET` | `/api/hero/public` | Public | Get public hero banner data |
-| `GET` | `/api/hero` | Admin JWT | Get hero settings for admin editor |
-| `PUT` | `/api/hero` | Admin JWT | Update hero banner content |
-| `GET` | `/api/footer` | Public | Get footer content |
-| `PUT` | `/api/footer` | Admin JWT | Update footer content |
-| `GET` | `/api/offers` | Public | List offers |
-| `POST` | `/api/offers` | Public | Create an offer |
-| `PUT` | `/api/offers/:id` | Public | Update an offer |
-| `DELETE` | `/api/offers/:id` | Public | Delete an offer |
-| `GET` | `/uploads/<filename>` | Public | Serve uploaded category and food images |
-
----
-
-## 13. MongoDB Database Information
-
-Mongoose models located in `backend/models/`:
-- **`Order`**: Stores `customerName`, `phone`, `table` (e.g., `Table AC 01`, `Table AC 02`, `Table 01`, `Table 02`), `items`, `totalAmount`, `status` (`pending`, `preparing`, `completed`, `cancelled`), and `orderNumber`.
-- **`FoodItem`**: Stores dish `name`, `description`, `price`, `category`, `image`, `isAvailable`, and optional schedule fields.
-- **`Category`**: Stores `name`, `key`, `order`, `active`, `description`, and `image`.
-- **`Admin`**: Stores `username` and `bcryptjs`-hashed `password`.
-- **`Customer`**, **`Cart`**, **`Hero`**, **`Footer`**, **`Otp`**: Supporting models.
-
----
-
-## 14. Deployment Information
-
-- **Frontend:** Deployed on **Vercel** — https://nanban-restaurant.vercel.app/
-- **Backend:** Deployed on **Render** — `https://nanban-backend.onrender.com`
-- **CORS & LAN Resolution:**
-  - `backend/server.js` allows `http://localhost:5173`, `http://127.0.0.1:5173`, private LAN IPv4 addresses on port `5173`, and `https://nanban-restaurant.vercel.app`.
-  - `frontend/src/utils/apiUrl.js` swaps `localhost` / `127.0.0.1` for `window.location.hostname` during local LAN testing and falls back to the Render URL in production.
-
----
-
-## 15. Screenshots
+## 9. Screenshots
 
 ### Customer Home & Explore Menu
 ![Customer Home and Explore Menu](docs/screenshots/customer-menu.png)
@@ -388,21 +333,40 @@ Mongoose models located in `backend/models/`:
 
 ---
 
-## 16. Future Enhancements
+## 10. Testing Details
 
-- Online payment gateway integration (UPI / Razorpay / Stripe)
-- Multi-language menu support
-- Automated unit and end-to-end test suite (Jest / Playwright)
-- Waiter call / table service request button
+The following checks were executed against the recovered local codebase:
+
+- **Backend Syntax Verification:** `node -c` passed on modified backend controllers and routes (`menuController.js`, `categoryController.js`, `routes/menu.js`, `routes/categories.js`).
+- **Frontend Production Build:** `npm run build` (`vite build`) in `frontend/` completed cleanly with `2902` modules transformed.
+- **Database & API Verification:**
+  - Verified MongoDB connection on backend startup (`Connected to MongoDB`).
+  - Verified `GET /api/menu` (`47` items), `GET /api/categories` (`7` categories), `GET /api/hero/public` (`200 OK`), and `GET /api/footer` (`200 OK`) over both `localhost` and local LAN IP (`192.168.0.127:5000`).
+  - Verified CORS headers (`Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials: true`) for local development origins.
+  - Verified cached binary image endpoints: `31 / 31` menu item images and `7 / 7` category images returned `200 OK` with `image/*` content types.
+- **Performance Benchmark (Local):**
+  - `GET /api/menu` payload reduced from `9,458.25 KB` (`19,507–32,073 ms`) to `15.8 KB` (`17.0–17.6 ms` warm cache).
+  - `GET /api/categories` payload reduced from `1,535.35 KB` (`1,263–1,802 ms`) to `1.91 KB` (`8.5–9.8 ms` warm cache).
 
 ---
 
-## 17. Author Information
+## 11. AI Development Experience / Code0 Usage
+
+> *Note: Fill in the placeholders below with your actual development workflow and experiences.*
+
+- **AI Tools Used:** `[Placeholder: e.g., Code0 / Antigravity AI coding assistant — specify the exact tools you used]`
+- **Activities Assisted by AI:**
+  - `[Placeholder: e.g., Debugging CORS and local LAN networking configuration]`
+  - `[Placeholder: e.g., Investigating API payload bottlenecks and implementing in-memory caching + image endpoints]`
+  - `[Placeholder: e.g., Recovering and verifying Table QR ordering components and documentation]`
+- **Manual Engineering & Verification:**
+  - `[Placeholder: e.g., Designing the restaurant workflow, configuring MongoDB Atlas, testing QR scanning on mobile devices over Wi-Fi, and verifying admin/customer flows]`
+- **Key Takeaways:**
+  - `[Placeholder: Summarize what worked well, what required manual review/testing, and how you validated AI-generated changes]`
+
+---
+
+## 12. Author
 
 - **Developer:** Mohamed Irfan
-- **GitHub:** https://github.com/mohamedirfan2004
-- **Repository:** https://github.com/mohamedirfan2004/food-ordering-application
-- **Live Demo:** https://nanban-restaurant.vercel.app/
-#   n a n b a n - r e s t a u r a n t - o r d e r i n g - s y s t e m  
- #   n a n b a n - r e s t a u r a n t - o r d e r i n g - s y s t e m  
- 
+- **Repository:** https://github.com/mohamedirfanA/nanban-restaurant-ordering-system

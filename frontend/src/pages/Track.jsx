@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import api from '../lib/api'
 import { getLocalImageSrc } from '../utils/imageHelper'
+import { formatTableDisplay } from '../utils/tables'
 
 const statusBadge = (status) => {
   const base = 'badge'
@@ -216,7 +217,7 @@ export default function Track() {
               </div>
               <div>
                 <div className="text-gray-500 text-xs mb-0.5">Table</div>
-                <div className="font-semibold text-gray-900 dark:text-gray-200">{o.table || 'N/A'}</div>
+                <div className="font-semibold text-gray-900 dark:text-gray-200">{formatTableDisplay(o.table)}</div>
               </div>
             </div>
 

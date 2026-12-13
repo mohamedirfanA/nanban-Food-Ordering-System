@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
 import api from '../../lib/api'
+import { formatTableDisplay } from '../../utils/tables'
+import { getBackendOrigin } from '../../utils/apiUrl'
 
-const SOCKET_URL =
-  (import.meta.env.VITE_API_BASE?.replace('/api', '')) || 'https://nanban-backend.onrender.com'
+const SOCKET_URL = getBackendOrigin()
 
 export default function LiveOrders() {
   const [orders, setOrders] = useState([])
@@ -13,6 +14,11 @@ export default function LiveOrders() {
 
   const socketRef = useRef(null)
   const audioRef = useRef(null)
+  const soundEnabledRef = useRef(soundEnabled)
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled
+  }, [soundEnabled])
 
   // Load initial orders once
   useEffect(() => {
@@ -43,7 +49,7 @@ export default function LiveOrders() {
   }, [])
 
   const playNotificationSound = () => {
-    if (!soundEnabled || !audioRef.current) return
+    if (!soundEnabledRef.current || !audioRef.current) return
     try {
       audioRef.current.currentTime = 0
       audioRef.current.play().catch(err => {
@@ -83,14 +89,21 @@ export default function LiveOrders() {
       playNotificationSound()
     }
 
-    socket.on('new-order', handleNewOrder)
+    const handleOrderStatusChanged = (updatedOrder) => {
+      if (!updatedOrder) return
+      setOrders(prev => prev.map(o => (o._id && updatedOrder._id && o._id === updatedOrder._id) ? updatedOrder : o))
+    }
+
+    socket.on('newOrder', handleNewOrder)
+    socket.on('orderStatusChanged', handleOrderStatusChanged)
 
     return () => {
-      socket.off('new-order', handleNewOrder)
+      socket.off('newOrder', handleNewOrder)
+      socket.off('orderStatusChanged', handleOrderStatusChanged)
       socket.disconnect()
       socketRef.current = null
     }
-  }, [soundEnabled])
+  }, [])
 
   return (
     <div className="space-y-4">
@@ -138,7 +151,7 @@ export default function LiveOrders() {
                 </span>
                 <span className="text-[11px] text-gray-500">
                   {order.customerName || 'Guest'} •{' '}
-                  {order.table ? `Table ${order.table}` : 'No table'}
+                  {order.table ? formatTableDisplay(order.table) : 'No table'}
                 </span>
               </div>
               <div className="text-right text-[11px] text-gray-500">

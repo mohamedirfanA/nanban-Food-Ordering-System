@@ -11,6 +11,7 @@ import {
   LayoutDashboard
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { findTableByParam } from '../utils/tables'
 
 export default function NavBar() {
   const { items } = useCart()
@@ -33,6 +34,26 @@ export default function NavBar() {
   }, [theme])
 
   const isAdminRoute = location.pathname.startsWith('/admin')
+  const [currentTable, setCurrentTable] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    const stored = localStorage.getItem('currentTableId')
+    if (!stored) return ''
+    return findTableByParam(stored)?.name || stored
+  })
+
+  useEffect(() => {
+    const syncTable = () => {
+      const stored = localStorage.getItem('currentTableId')
+      setCurrentTable(stored ? (findTableByParam(stored)?.name || stored) : '')
+    }
+    syncTable()
+    window.addEventListener('tableChanged', syncTable)
+    window.addEventListener('storage', syncTable)
+    return () => {
+      window.removeEventListener('tableChanged', syncTable)
+      window.removeEventListener('storage', syncTable)
+    }
+  }, [location.pathname])
 
   return (
     <>
@@ -50,6 +71,11 @@ export default function NavBar() {
           </Link>
 
           <div className="flex items-center gap-2">
+            {!isAdminRoute && currentTable && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-900/50">
+                {currentTable}
+              </span>
+            )}
             {/* Desktop Nav Items */}
             <nav className="hidden md:flex items-center gap-6 mr-6">
               <NavOption to="/" icon={<Home size={20} />} label="Home" />

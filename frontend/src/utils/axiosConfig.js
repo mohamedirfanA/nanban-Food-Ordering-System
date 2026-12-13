@@ -1,8 +1,9 @@
 // frontend/src/utils/axiosConfig.js
 import axios from 'axios';
+import { getApiBaseUrl } from './apiUrl';
 
 const api = axios.create({
-  baseURL: 'https://nanban-backend.onrender.com/api',
+  baseURL: getApiBaseUrl(),
 });
 
 // Add a request interceptor to add the auth token

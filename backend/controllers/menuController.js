@@ -2,6 +2,43 @@ const FoodItem = require('../models/FoodItem');
 const path = require('path');
 const fs = require('fs');
 
+let publicMenuCache = null;
+let adminMenuCache = null;
+let imageCache = new Map();
+let menuCacheVersion = Date.now();
+
+const invalidateMenuCache = () => {
+    publicMenuCache = null;
+    adminMenuCache = null;
+    imageCache.clear();
+    menuCacheVersion = Date.now();
+};
+
+const parseDataUrl = (dataUrl) => {
+    if (typeof dataUrl !== 'string') return null;
+    const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
+    if (!match) return null;
+    return {
+        contentType: match[1],
+        buffer: Buffer.from(match[2], 'base64'),
+    };
+};
+
+const serializeMenuItem = (item) => {
+    if (item && typeof item.image === 'string' && item.image.startsWith('data:image/')) {
+        const id = String(item._id);
+        if (!imageCache.has(id)) {
+            const parsed = parseDataUrl(item.image);
+            if (parsed) imageCache.set(id, parsed);
+        }
+        return {
+            ...item,
+            image: `/api/menu/${id}/image?v=${menuCacheVersion}`,
+        };
+    }
+    return item;
+};
+
 const parseBooleanLike = (value, defaultValue) => {
     if (typeof value === 'boolean') return value;
     if (typeof value === 'string') {
@@ -23,8 +60,13 @@ const parseBooleanLike = (value, defaultValue) => {
 // items that are currently unavailable (e.g. greyed out, disabled).
 exports.getMenu = async (req, res) => {
     try {
-        const items = await FoodItem.find({});
-        res.json(items);
+        res.set('Cache-Control', 'no-cache, must-revalidate');
+        if (publicMenuCache) {
+            return res.json(publicMenuCache);
+        }
+        const items = await FoodItem.find({}).lean();
+        publicMenuCache = items.map(serializeMenuItem);
+        res.json(publicMenuCache);
     } catch (err) {
         console.error('Error fetching menu:', err);
         res.status(500).json({ message: 'Server error' });
@@ -36,10 +78,46 @@ exports.getMenu = async (req, res) => {
 // @access  Private/Admin
 exports.getAllMenuItems = async (req, res) => {
     try {
-        const items = await FoodItem.find({});
-        res.json(items);
+        res.set('Cache-Control', 'no-cache, must-revalidate');
+        if (adminMenuCache) {
+            return res.json(adminMenuCache);
+        }
+        const items = await FoodItem.find({}).lean();
+        adminMenuCache = items.map(serializeMenuItem);
+        res.json(adminMenuCache);
     } catch (err) {
         console.error('Error fetching all menu items:', err);
+        res.status(500).json({ message: 'Server error' });
+    }
+};
+
+// @desc    Serve cached menu item image
+// @route   GET /api/menu/:id/image
+// @access  Public
+exports.getMenuItemImage = async (req, res) => {
+    try {
+        const id = req.params.id;
+        let cached = imageCache.get(id);
+        if (!cached) {
+            const item = await FoodItem.findById(id).select('image').lean();
+            if (!item || !item.image) {
+                return res.status(404).json({ message: 'Image not found' });
+            }
+            if (typeof item.image === 'string' && item.image.startsWith('data:image/')) {
+                cached = parseDataUrl(item.image);
+                if (cached) imageCache.set(id, cached);
+            } else {
+                return res.redirect(item.image);
+            }
+        }
+        if (!cached) {
+            return res.status(404).json({ message: 'Invalid image data' });
+        }
+        res.set('Content-Type', cached.contentType);
+        res.set('Cache-Control', 'public, max-age=86400');
+        res.send(cached.buffer);
+    } catch (err) {
+        console.error('Error serving menu item image:', err);
         res.status(500).json({ message: 'Server error' });
     }
 };
@@ -65,7 +143,8 @@ exports.createMenuItem = async (req, res) => {
         });
 
         const item = await newItem.save();
-        res.status(201).json(item);
+        invalidateMenuCache();
+        res.status(201).json(serializeMenuItem(item.toObject()));
     } catch (err) {
         console.error('MongoDB Save Error:', err);
         res.status(500).json({ message: 'Database error', error: err.message });
@@ -89,7 +168,7 @@ exports.updateMenuItem = async (req, res) => {
             scheduleStart,
             scheduleEnd,
         };
-        if (image !== undefined) {
+        if (image !== undefined && !(typeof image === 'string' && image.startsWith('/api/menu/'))) {
             updateFields.image = image;
         }
 
@@ -103,7 +182,8 @@ exports.updateMenuItem = async (req, res) => {
             return res.status(404).json({ message: 'Menu item not found' });
         }
 
-        res.json(item);
+        invalidateMenuCache();
+        res.json(serializeMenuItem(item.toObject()));
     } catch (err) {
         console.error('MongoDB Save Error:', err);
         res.status(500).json({ message: 'Database error', error: err.message });
@@ -122,6 +202,7 @@ exports.deleteMenuItem = async (req, res) => {
         }
 
         await FoodItem.findByIdAndDelete(req.params.id);
+        invalidateMenuCache();
         res.json({ message: 'Menu item removed' });
     } catch (err) {
         console.error('Error deleting menu item:', err);

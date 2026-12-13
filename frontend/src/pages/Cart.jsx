@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import api from '../lib/api'
-import { getLocalImageSrc } from '../utils/imageHelper'
+import { getImageUrl } from '../utils/imageHelper'
 
 const isItemAvailableNow = (item) => {
   if (!item) return false
@@ -79,7 +79,7 @@ export default function Cart() {
                   >
                       <div className="w-16 h-16 rounded-xl overflow-hidden shadow-sm shrink-0 relative bg-gray-50 dark:bg-gray-800">
                         <img
-                          src={item.image}
+                          src={getImageUrl(item.image, item.name)}
                           alt={item.name}
                           className="w-full h-full object-cover absolute inset-0"
                           onError={(e) => { 
@@ -158,7 +158,7 @@ export default function Cart() {
             >
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0">
                   <img
-                    src={item.image}
+                    src={getImageUrl(item.image, item.name)}
                     alt={item.name}
                     className="w-full h-full object-cover"
                     onError={(e)=>{e.currentTarget.style.display='none'}}
@@ -234,7 +234,7 @@ export default function Cart() {
               >
                 <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800 relative">
                     <img
-                      src={item.image}
+                      src={getImageUrl(item.image, item.name)}
                       alt={item.name}
                       className="w-full h-full object-cover absolute inset-0"
                       onError={(e) => { 

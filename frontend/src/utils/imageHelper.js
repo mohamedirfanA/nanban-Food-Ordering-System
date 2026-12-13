@@ -1,3 +1,5 @@
+import { getBackendOrigin } from './apiUrl';
+
 // We use Vite's import.meta.glob to eagerly load all images in the assets folder.
 // This allows us to dynamically resolve them based on the item name without writing explicit imports for every single one.
 // The `{ query: '?url', import: 'default' }` ensures it loads the asset URL correctly across different Vite versions.
@@ -25,16 +27,27 @@ export const getLocalImageSrc = (itemName) => {
 
 export const getImageUrl = (imagePath, itemName) => {
   if (imagePath) {
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+    if (
+      imagePath.startsWith('http://') ||
+      imagePath.startsWith('https://') ||
+      imagePath.startsWith('data:') ||
+      imagePath.startsWith('blob:')
+    ) {
       return imagePath;
     }
-    
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-    // Remove trailing slash from baseUrl and leading slash from imagePath
-    const cleanBase = baseUrl.replace(/\/+$/, '');
+
+    const backendOrigin = getBackendOrigin();
+    if (imagePath.startsWith('/api/') || imagePath.startsWith('api/')) {
+      const cleanApiPath = imagePath.replace(/^\/+/, '');
+      return `${backendOrigin}/${cleanApiPath}`;
+    }
+
     const cleanPath = imagePath.replace(/^\/+/, '');
-    
-    return `${cleanBase}/${cleanPath}`;
+    const normalizedPath = cleanPath.startsWith('uploads/')
+      ? cleanPath
+      : `uploads/${cleanPath}`;
+
+    return `${backendOrigin}/${normalizedPath}`;
   }
   
   // If no image path provided by backend, try the local name-based resolution

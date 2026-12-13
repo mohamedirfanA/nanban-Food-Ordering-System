@@ -1,8 +1,8 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
-const path = require('path');
 
 // Import routes
 const authRoutes = require('./routes/auth');
@@ -19,14 +19,27 @@ const startOrderHistoryCleanupJob = require('./jobs/orderHistoryCleanup');
 const app = express();
 const server = require('http').createServer(app);
 
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
+  'http://192.168.0.127:5173',
+  'http://192.168.0.127:5174',
+  'https://nanban-restaurant.vercel.app' // Unga Vercel URL
+];
+
+const corsOptions = {
+  origin: allowedOrigins,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true
+};
+
 // --- UPDATED SOCKET.IO CORS ---
 const io = require('socket.io')(server, {
   cors: {
-    origin: [
-      'http://localhost:5173', 
-      'http://127.0.0.1:5173', 
-      'https://nanban-restaurant.vercel.app' // Unga Vercel URL
-    ],
+    origin: allowedOrigins,
     methods: ['GET', 'POST'],
     credentials: true
   }
@@ -36,16 +49,8 @@ const io = require('socket.io')(server, {
 app.set('io', io);
 
 // --- UPDATED EXPRESS CORS ---
-app.use(cors({
-  origin: [
-    'http://localhost:5173', 
-    'http://127.0.0.1:5173', 
-    'https://nanban-restaurant.vercel.app' // Unga Vercel URL
-  ],
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true
-}));
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -102,8 +107,13 @@ app.use('/api/footer', require('./routes/footer'));
 const Admin = require('./models/Admin');
 const createDefaultAdmin = async () => {
     try {
-        const defaultUsername = process.env.ADMIN_USERNAME || 'admin';
-        const defaultPassword = process.env.ADMIN_PASSWORD || 'admin123';
+        const defaultUsername = process.env.ADMIN_USERNAME;
+        const defaultPassword = process.env.ADMIN_PASSWORD;
+
+        if (!defaultUsername || !defaultPassword) {
+            console.warn('ADMIN_USERNAME or ADMIN_PASSWORD is not set. Skipping default admin setup.');
+            return;
+        }
 
         // Cleanup legacy accounts
         if (defaultUsername !== 'admin') {

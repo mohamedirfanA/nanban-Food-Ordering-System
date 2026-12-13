@@ -10,6 +10,7 @@ export default function AdminSidebar({ current, onChange }) {
     { key: 'reports', label: 'Reports', icon: '📈' },
     { key: 'hero', label: 'Hero', icon: '🎨' },
     { key: 'customers', label: 'Customers', icon: '👤' },
+    { key: 'table-qrs', label: 'Table QRs', icon: '📱' },
     { key: 'footer', label: 'Footer', icon: '⚙️' },
   ]
   return (

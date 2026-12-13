@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../lib/api';
 import { useNavigate } from 'react-router-dom';
 import { getCategoryIcon } from '../utils/iconHelper'; // I'll create this helper
+import { getImageUrl } from '../utils/imageHelper';
 import Footer from '../components/Footer';
 
 export default function Home() {
@@ -108,7 +109,7 @@ export default function Home() {
                   <div className="w-16 h-16 sm:w-20 sm:h-20 mb-2 rounded-full overflow-hidden shadow-sm border border-gray-100 dark:border-gray-800 bg-orange-50 dark:bg-gray-800 flex items-center justify-center group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
                     {c?.image ? (
                       <img 
-                        src={c.image} 
+                        src={getImageUrl(c.image, c.name)} 
                         alt={c.name} 
                         className="w-full h-full object-cover"
                         loading="lazy"

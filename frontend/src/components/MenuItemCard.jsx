@@ -1,7 +1,7 @@
 import React from 'react';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
-import { getLocalImageSrc } from '../utils/imageHelper';
+import { getImageUrl } from '../utils/imageHelper';
 import { isItemAvailableNow } from '../utils/availability';
 
 export default function MenuItemCard({ item }) {
@@ -20,7 +20,7 @@ export default function MenuItemCard({ item }) {
       {/* Left side: Image */}
       <div className="w-28 sm:w-32 shrink-0 relative bg-gray-50 dark:bg-gray-800">
         <img
-          src={item.image}
+          src={getImageUrl(item.image, item.name)}
           alt={item.name}
           className="w-full h-full object-cover absolute inset-0"
           loading="lazy"

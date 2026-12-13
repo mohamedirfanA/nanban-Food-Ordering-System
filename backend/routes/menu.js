@@ -7,6 +7,7 @@ const auth = require('../middleware/auth');
 
 // Public routes
 router.get('/', menuController.getMenu);
+router.get('/:id/image', menuController.getMenuItemImage);
 
 // Protected routes (require admin authentication)
 router.get('/all', auth, menuController.getAllMenuItems);

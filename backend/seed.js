@@ -1,3 +1,6 @@
+require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const mongoose = require('mongoose');
 const FoodItem = require('./models/foodItem'); // Ensure file name matches exactly (case-sensitive)
 
@@ -65,14 +68,21 @@ const menuData = [
 ];
 
 // Connection URI
-mongoose.connect('mongodb+srv://foodqr:foodqr@foodqr.pwwsipn.mongodb.net/foodQR')
+const MONGODB_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
+
+if (!MONGODB_URI) {
+  console.error("Error: MONGODB_URI environment variable is not set.");
+  process.exit(1);
+}
+
+mongoose.connect(MONGODB_URI)
   .then(async () => {
     console.log("Connected to MongoDB...");
     await FoodItem.insertMany(menuData);
     console.log("Menu items added successfully!");
     process.exit();
   })
-  .catch(err => {
-    console.error("Database connection error:", err);
+  .catch(() => {
+    console.error("Database connection error. Please check your MONGODB_URI configuration.");
     process.exit(1);
   });

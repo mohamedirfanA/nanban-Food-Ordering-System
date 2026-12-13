@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import api from '../../lib/api'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
-import { getLocalImageSrc } from '../../utils/imageHelper'
+import { getImageUrl } from '../../utils/imageHelper'
 
 export default function Items() {
   const [items, setItems] = useState([])
@@ -122,7 +122,7 @@ export default function Items() {
               <div key={i._id} className="card p-3 flex items-center gap-3">
                 <div className="shrink-0 w-16 h-16 bg-gray-50 dark:bg-gray-800 rounded-md overflow-hidden relative border border-gray-100 dark:border-gray-700">
                   <img 
-                    src={i.image} 
+                    src={getImageUrl(i.image, i.name)} 
                     alt={i.name} 
                     className="w-full h-full object-cover absolute inset-0" 
                     onError={(e) => {
@@ -199,7 +199,7 @@ export default function Items() {
               }} 
             />
             {form.image && (
-               <img src={form.image} alt="Preview" className="mt-2 w-16 h-16 object-cover rounded border border-gray-200" />
+               <img src={getImageUrl(form.image)} alt="Preview" className="mt-2 w-16 h-16 object-cover rounded border border-gray-200" />
             )}
           </div>
           <div className="border-t border-gray-100 pt-3 mt-1 space-y-2">

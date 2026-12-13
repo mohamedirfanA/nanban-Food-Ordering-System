@@ -4,6 +4,7 @@ import api from '../../lib/api'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
 import { getLocalImageSrc } from '../../utils/imageHelper'
+import { formatTableDisplay } from '../../utils/tables'
 
 const STATUS = ['pending', 'preparing', 'completed']
 const STATUS_STYLES = {
@@ -165,7 +166,7 @@ export default function Orders() {
                       <div className="flex items-center gap-3 flex-wrap">
                         <h3 className="font-semibold text-sm sm:text-base">Order #{o.orderNumber}</h3>
                         <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700">
-                          Table&nbsp;<span className="font-semibold">{o.table || 'N/A'}</span>
+                          <span className="font-semibold">{formatTableDisplay(o.table)}</span>
                         </span>
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${STATUS_STYLES[o.status] || 'bg-gray-100 text-gray-700'}`}>
                           {o.status}
@@ -228,7 +229,7 @@ export default function Orders() {
                     <div className="flex items-center gap-3 flex-wrap">
                       <h3 className="font-semibold text-sm sm:text-base">Order #{o.orderNumber}</h3>
                       <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700">
-                        Table&nbsp;<span className="font-semibold">{o.table || 'N/A'}</span>
+                        <span className="font-semibold">{formatTableDisplay(o.table)}</span>
                       </span>
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${STATUS_STYLES[o.status] || 'bg-gray-100 text-gray-700'}`}>
                         {o.status}

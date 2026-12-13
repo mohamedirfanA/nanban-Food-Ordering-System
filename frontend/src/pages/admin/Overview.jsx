@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import api from '../../lib/api'
 import { io } from 'socket.io-client'
+import { getBackendOrigin } from '../../utils/apiUrl'
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from 'recharts'
-import { Download, Calendar, Filter, TrendingUp, Users, ShoppingBag, CheckCircle, Clock } from 'lucide-react'
+import { Download, Calendar, TrendingUp, Users, ShoppingBag, CheckCircle, Clock } from 'lucide-react'
 
 export default function Overview() {
   const [loading, setLoading] = useState(true)
@@ -13,7 +14,6 @@ export default function Overview() {
   const [orders, setOrders] = useState([])
   const [daily, setDaily] = useState({ totalSales: 0, orderCount: 0 })
   const [monthly, setMonthly] = useState([])
-  const [geofencing, setGeofencing] = useState(true)
   const [dateRange, setDateRange] = useState('today') // today, week, month
 
   useEffect(() => {
@@ -22,17 +22,15 @@ export default function Overview() {
       setLoading(true)
       setError('')
       try {
-        const [o, d, m, s] = await Promise.all([
+        const [o, d, m] = await Promise.all([
           api.get('/orders'),
           api.get('/reports/daily'),
-          api.get('/reports/monthly'),
-          api.get('/settings')
+          api.get('/reports/monthly')
         ])
         if (!mounted) return
         setOrders(o.data)
         setDaily(d.data)
         setMonthly(m.data)
-        setGeofencing(s.data.isGeofencingEnabled)
       } catch (e) {
         if (!mounted) return
         setError('Failed to load overview data')
@@ -42,27 +40,28 @@ export default function Overview() {
     })()
 
     // --- Real-time Updates via Socket.io ---
-    const socket = io(import.meta.env.VITE_API_BASE?.replace('/api','') || 'https://nanban-backend.onrender.com')
+    const socket = io(getBackendOrigin())
 
-    socket.on('newOrder', (newOrder) => {
+    const handleNewOrder = (newOrder) => {
       setOrders(prev => [newOrder, ...prev])
       // Also increment today's count/sales locally for instant feel
       setDaily(prev => ({
         orderCount: prev.orderCount + 1,
         totalSales: prev.totalSales + newOrder.totalAmount
       }))
-    })
+    }
 
-    socket.on('orderStatusChanged', (updatedOrder) => {
+    const handleOrderStatusChanged = (updatedOrder) => {
       setOrders(prev => prev.map(o => o._id === updatedOrder._id ? updatedOrder : o))
-      
-      // If an order was previously pending/preparing and is now completed, 
-      // we might want to adjust local stats, but since useMemo handles 'orders' array,
-      // just updating the orders array is enough for the tiles!
-    })
+    }
+
+    socket.on('newOrder', handleNewOrder)
+    socket.on('orderStatusChanged', handleOrderStatusChanged)
 
     return () => { 
       mounted = false
+      socket.off('newOrder', handleNewOrder)
+      socket.off('orderStatusChanged', handleOrderStatusChanged)
       socket.disconnect()
     }
   }, [])
@@ -110,15 +109,6 @@ export default function Overview() {
     { name: 'Drinks', value: 100, color: '#fdba74' },
   ]
 
-  const toggleGeofencing = async () => {
-    try {
-      const res = await api.put('/settings/geofence', { isGeofencingEnabled: !geofencing })
-      setGeofencing(res.data.isGeofencingEnabled)
-    } catch (err) {
-      console.error(err)
-    }
-  }
-
   if (loading) return (
     <div className="flex items-center justify-center h-64">
       <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-orange-500"></div>
@@ -158,25 +148,6 @@ export default function Overview() {
       </div>
 
       {error && <div className="p-3 rounded-lg bg-red-50 text-red-600 text-sm border border-red-100">{error}</div>}
-
-      {/* Global Settings */}
-      <section className="card p-5 flex items-center justify-between bg-gradient-to-r from-orange-50 to-white dark:from-gray-900 dark:to-gray-950 border-orange-100 dark:border-orange-950/30 shadow-orange-100/20">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600">
-            <Filter size={24} />
-          </div>
-          <div>
-            <h3 className="font-bold text-gray-900 dark:text-white">Order Geofencing</h3>
-            <p className="text-sm text-gray-500">Restrict orders to a 10km radius from the restaurant.</p>
-          </div>
-        </div>
-        <button 
-          onClick={toggleGeofencing} 
-          className={`relative inline-flex h-7 w-12 items-center rounded-full transition-all duration-500 ${geofencing ? 'bg-orange-500 shadow-[0_0_12px_rgba(249,115,22,0.4)]' : 'bg-gray-300'}`}
-        >
-          <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-300 ${geofencing ? 'translate-x-6' : 'translate-x-1'}`} />
-        </button>
-      </section>
 
       {/* Top tiles */}
       <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

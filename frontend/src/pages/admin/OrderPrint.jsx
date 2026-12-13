@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import api from '../../lib/api'
+import { formatTableDisplay } from '../../utils/tables'
 
 export default function OrderPrint() {
   const { orderId } = useParams()
@@ -122,7 +123,7 @@ export default function OrderPrint() {
             <div className="flex justify-between text-xs mb-1">
               <div>
                 <div>Order: {order.orderNumber || order._id}</div>
-                <div>Table: {order.table || 'N/A'}</div>
+                <div>Table: {formatTableDisplay(order.table)}</div>
               </div>
               <div className="text-right">
                 <div>{createdAt.toLocaleDateString()}</div>
@@ -170,7 +171,7 @@ export default function OrderPrint() {
             <div className="flex justify-between text-xs mb-1">
               <div>
                 <div>Order: {order.orderNumber || order._id}</div>
-                <div>Table: {order.table || 'N/A'}</div>
+                <div>Table: {formatTableDisplay(order.table)}</div>
               </div>
               <div className="text-right">
                 <div>{createdAt.toLocaleDateString()}</div>

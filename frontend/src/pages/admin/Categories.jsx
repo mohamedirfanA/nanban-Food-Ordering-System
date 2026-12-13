@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../lib/api';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
+import { getImageUrl } from '../../utils/imageHelper';
 
 export default function Categories() {
   const [categories, setCategories] = useState([]);
@@ -179,7 +180,7 @@ export default function Categories() {
                           <div className="flex-shrink-0 h-10 w-10 mr-3">
                             <img
                               className="h-10 w-10 rounded-full object-cover"
-                              src={category?.image}
+                              src={getImageUrl(category?.image, category?.name)}
                               alt={category?.name || 'Category'}
                               onError={e => { e.currentTarget.style.display = 'none' }}
                             />
@@ -279,7 +280,7 @@ export default function Categories() {
                     className="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100"
                   />
                   {formData.image && (
-                    <img src={formData.image} alt="Preview" className="mt-2 w-16 h-16 object-cover rounded border border-gray-200" />
+                    <img src={getImageUrl(formData.image)} alt="Preview" className="mt-2 w-16 h-16 object-cover rounded border border-gray-200" />
                   )}
                 </div>
                 <div className="flex items-center">

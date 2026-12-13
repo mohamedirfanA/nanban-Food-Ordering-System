@@ -1,10 +1,52 @@
 const Category = require('../models/Category');
 
+let publicCategoriesCache = null;
+let adminCategoriesCache = null;
+let categoryImageCache = new Map();
+let categoryCacheVersion = Date.now();
+
+const invalidateCategoryCache = () => {
+  publicCategoriesCache = null;
+  adminCategoriesCache = null;
+  categoryImageCache.clear();
+  categoryCacheVersion = Date.now();
+};
+
+const parseDataUrl = (dataUrl) => {
+  if (typeof dataUrl !== 'string') return null;
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
+  if (!match) return null;
+  return {
+    contentType: match[1],
+    buffer: Buffer.from(match[2], 'base64'),
+  };
+};
+
+const serializeCategory = (cat) => {
+  if (cat && typeof cat.image === 'string' && cat.image.startsWith('data:image/')) {
+    const id = String(cat._id);
+    if (!categoryImageCache.has(id)) {
+      const parsed = parseDataUrl(cat.image);
+      if (parsed) categoryImageCache.set(id, parsed);
+    }
+    return {
+      ...cat,
+      image: `/api/categories/${id}/image?v=${categoryCacheVersion}`,
+    };
+  }
+  return cat;
+};
+
 // Public: list active categories sorted by order then name
 exports.listPublic = async (req, res) => {
   try {
-    const cats = await Category.find({ active: true }).sort({ order: 1, name: 1 });
-    res.json(cats);
+    res.set('Cache-Control', 'no-cache, must-revalidate');
+    if (publicCategoriesCache) {
+      return res.json(publicCategoriesCache);
+    }
+    const cats = await Category.find({ active: true }).sort({ order: 1, name: 1 }).lean();
+    publicCategoriesCache = cats.map(serializeCategory);
+    res.json(publicCategoriesCache);
   } catch (e) {
     res.status(500).json({ message: 'Server error' });
   }
@@ -13,8 +55,41 @@ exports.listPublic = async (req, res) => {
 // Admin: list all categories
 exports.listAll = async (req, res) => {
   try {
-    const cats = await Category.find({}).sort({ order: 1, name: 1 });
-    res.json(cats);
+    res.set('Cache-Control', 'no-cache, must-revalidate');
+    if (adminCategoriesCache) {
+      return res.json(adminCategoriesCache);
+    }
+    const cats = await Category.find({}).sort({ order: 1, name: 1 }).lean();
+    adminCategoriesCache = cats.map(serializeCategory);
+    res.json(adminCategoriesCache);
+  } catch (e) {
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Public: serve cached category image
+exports.getCategoryImage = async (req, res) => {
+  try {
+    const id = req.params.id;
+    let cached = categoryImageCache.get(id);
+    if (!cached) {
+      const cat = await Category.findById(id).select('image').lean();
+      if (!cat || !cat.image) {
+        return res.status(404).json({ message: 'Image not found' });
+      }
+      if (typeof cat.image === 'string' && cat.image.startsWith('data:image/')) {
+        cached = parseDataUrl(cat.image);
+        if (cached) categoryImageCache.set(id, cached);
+      } else {
+        return res.redirect(cat.image);
+      }
+    }
+    if (!cached) {
+      return res.status(404).json({ message: 'Invalid image data' });
+    }
+    res.set('Content-Type', cached.contentType);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(cached.buffer);
   } catch (e) {
     res.status(500).json({ message: 'Server error' });
   }
@@ -44,7 +119,8 @@ exports.create = async (req, res) => {
     }
 
     const cat = await Category.create({ name, key, order, active, image, description });
-    res.status(201).json(cat);
+    invalidateCategoryCache();
+    res.status(201).json(serializeCategory(cat.toObject()));
   } catch (e) {
     console.error('Error creating category:', e);
     if (e && e.code === 11000) {
@@ -68,10 +144,17 @@ exports.update = async (req, res) => {
       updates.active = updates.active === 'true' || updates.active === true;
     }
 
-    if (req.body.image !== undefined) updates.image = req.body.image;
+    if (req.body.image !== undefined) {
+      if (typeof req.body.image === 'string' && req.body.image.startsWith('/api/categories/')) {
+        delete updates.image;
+      } else {
+        updates.image = req.body.image;
+      }
+    }
     const cat = await Category.findByIdAndUpdate(req.params.id, updates, { new: true });
     if (!cat) return res.status(404).json({ message: 'Not found' });
-    res.json(cat);
+    invalidateCategoryCache();
+    res.json(serializeCategory(cat.toObject()));
   } catch (e) {
     res.status(400).json({ message: e.message || 'Update failed' });
   }
@@ -88,7 +171,8 @@ exports.toggleActive = async (req, res) => {
       { new: true }
     );
     if (!cat) return res.status(404).json({ message: 'Not found' });
-    res.json(cat);
+    invalidateCategoryCache();
+    res.json(serializeCategory(cat.toObject()));
   } catch (e) {
     res.status(400).json({ message: e.message || 'Update failed' });
   }
@@ -99,6 +183,7 @@ exports.remove = async (req, res) => {
   try {
     const cat = await Category.findByIdAndDelete(req.params.id);
     if (!cat) return res.status(404).json({ message: 'Not found' });
+    invalidateCategoryCache();
     res.json({ success: true });
   } catch (e) {
     res.status(400).json({ message: e.message || 'Delete failed' });

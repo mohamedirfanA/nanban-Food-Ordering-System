@@ -1,7 +1,8 @@
 import axios from 'axios'
+import { getApiBaseUrl } from '../utils/apiUrl'
 
 const api = axios.create({
-  baseURL: 'https://nanban-backend.onrender.com/api'
+  baseURL: getApiBaseUrl()
 })
 
 api.interceptors.request.use((config) => {

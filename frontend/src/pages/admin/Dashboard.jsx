@@ -8,6 +8,7 @@ import Categories from './Categories'
 import Customers from './Customers'
 import AdminFooter from './AdminFooter'
 import LiveOrders from './LiveOrders'
+import TableQRs from './TableQRs'
 import AdminSidebar from '../../components/admin/Sidebar'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../lib/api'
@@ -165,6 +166,7 @@ export default function Dashboard() {
             <option value="reports">Reports</option>
             <option value="hero">Hero</option>
             <option value="customers">Customers</option>
+            <option value="table-qrs">Table QRs</option>
             <option value="footer">Footer</option>
           </select>
         </div>
@@ -177,6 +179,7 @@ export default function Dashboard() {
         {tab === 'reports' && <Reports />}
         {tab === 'hero' && <Hero />}
         {tab === 'customers' && <Customers />}
+        {tab === 'table-qrs' && <TableQRs />}
         {tab === 'footer' && <AdminFooter />}
       </div>
     </div>

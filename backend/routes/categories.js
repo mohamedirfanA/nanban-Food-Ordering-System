@@ -5,6 +5,7 @@ const ctrl = require('../controllers/categoryController');
 
 // Public
 router.get('/', ctrl.listPublic);
+router.get('/:id/image', ctrl.getCategoryImage);
 
 // Admin
 router.get('/all', auth, ctrl.listAll);

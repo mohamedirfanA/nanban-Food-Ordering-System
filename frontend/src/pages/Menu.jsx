@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
 import MenuItemCard from '../components/MenuItemCard';
 import { getCategoryIcon } from '../utils/iconHelper';
+import { getImageUrl } from '../utils/imageHelper';
 import { isItemAvailableNow } from '../utils/availability';
 
 export default function Menu() {
@@ -96,7 +97,7 @@ export default function Menu() {
                 <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden flex items-center justify-center mb-1.5 transition-transform border-2 ${isActive ? 'bg-orange-100 text-orange-600 border-orange-500 scale-110' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-transparent'}`}>
                   {c.image ? (
                     <img 
-                      src={c.image} 
+                      src={getImageUrl(c.image, c.name)} 
                       alt={c.name} 
                       className="w-full h-full object-cover" 
                       onError={(e) => {

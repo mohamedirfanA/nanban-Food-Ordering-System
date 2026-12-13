@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../lib/api'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
+import { TABLES, findTableByParam } from '../utils/tables'
 
 export default function Checkout() {
   const { items, total, clearCart } = useCart()
@@ -32,7 +33,8 @@ export default function Checkout() {
     try {
       const storedTable = localStorage.getItem('currentTableId')
       if (storedTable) {
-        setForm(prev => ({ ...prev, table: storedTable }))
+        const matched = findTableByParam(storedTable)
+        setForm(prev => ({ ...prev, table: matched ? matched.name : storedTable }))
         setLockedTable(true)
       }
     } catch (err) {
@@ -211,10 +213,9 @@ export default function Checkout() {
                     disabled={lockedTable}
                   >
                     <option value="">Select table</option>
-                    <option value="Table AC 1">Table AC 1</option>
-                    <option value="Table AC 2">Table AC 2</option>
-                    <option value="Table 1">Table 1</option>
-                    <option value="Table 2">Table 2</option>
+                    {TABLES.map((t) => (
+                      <option key={t.id} value={t.name}>{t.name}</option>
+                    ))}
                   </select>
                   {lockedTable && (
                     <p className="mt-1.5 text-xs text-orange-500 font-medium px-1 flex items-center gap-1">
